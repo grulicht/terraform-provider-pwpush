@@ -30,11 +30,13 @@
   </p>
 </p>
 
-# Pwpush Terraform/OpenTofu Provider
+# Password Pusher Terraform/OpenTofu Provider
 
-A Terraform/Opentofu provider to manage [Password Pusher](https://pwpush.com/) resources via its REST API using Terraform.
-
-It supports provisioning and configuration of secure one-time pushes – including secrets, files, URLs, and QR codes – with expiration and passphrase protection.
+A Terraform/OpenTofu provider for [Password Pusher](https://pwpush.com/) through its
+[API v2](https://docs.pwpush.com/docs/api-v2/): share secrets, URLs, QR codes and files behind expiring secret
+URLs, ask people for secrets with requests, generate passwords and keep all of it out of the Terraform state.
+It works with pwpush.com and its regional instances (us., eu., au.pwpush.com), Password Pusher Pro and self-hosted
+open-source instances.
 
 ---
 
@@ -57,17 +59,10 @@ This provider makes it easy to integrate secure secret sharing into infrastructu
 
 ## Requirements
 
-- Terraform v0.13+
-- Password Pusher server or hosted instance
-- Go 1.21+ (if building from source)
-
----
-
-## Building and Installing
-
-```bash
-make build
-```
+- Terraform 1.0+ or OpenTofu 1.6+ (write-only arguments need Terraform 1.11+, ephemeral resources Terraform 1.10+ or
+  OpenTofu 1.11+, actions and list resources Terraform 1.14+)
+- A Password Pusher instance: pwpush.com, Password Pusher Pro or the open-source edition
+- Go 1.27+ (to build from source)
 
 ---
 
@@ -80,14 +75,36 @@ make build
 
 ---
 
-## Example Provider Configuration
+## Example
 
 ```hcl
+terraform {
+  required_providers {
+    pwpush = {
+      source  = "grulicht/pwpush"
+      version = "~> 1.0"
+    }
+  }
+}
+
 provider "pwpush" {
-  endpoint = "https://pwpush.example.com"       # optional
-  email    = "your@example.com"                 # optional
-  token    = "your-api-token"                   # optional
-  skip_ssl_verify = true                        # optional
+  endpoint = "https://eu.pwpush.com" # defaults to https://pwpush.com
+  token    = var.pwpush_token        # API token of your account
+}
+
+# Generate a password and push it without storing it in the state.
+ephemeral "pwpush_password" "db" {
+  length = 24
+}
+
+resource "pwpush_push" "db" {
+  payload_wo         = ephemeral.pwpush_password.db.result
+  payload_wo_version = 1
+  expire_after_views = 2
+}
+
+output "secret_url" {
+  value = pwpush_push.db.html_url
 }
 ```
 
@@ -95,105 +112,96 @@ provider "pwpush" {
 
 ## Authentication
 
-> 🔐 **Authentication** is required for file uploads and notes. The provider uses:
-- `X-User-Email`
-- `X-User-Token`
-
-Example:
-
-```hcl
-provider "pwpush" {
-  email = "user@example.com"
-  token = "super_secret_token"
-}
-```
+The provider sends the API token of your account as `Authorization: Bearer` (API v2). Without a token it creates
+anonymous pushes where the instance allows them, but cannot attach files, refresh, list, import or audit pushes.
 
 ### Environment Variables
 
 ```bash
 export PWPUSH_ENDPOINT="https://pwpush.example.com"
-export PWPUSH_EMAIL="your@example.com"
 export PWPUSH_TOKEN="your-api-token"
 ```
 
----
-
-| Name             | Type    | Required | Description                                                                        |
-|------------------|---------|----------|------------------------------------------------------------------------------------|
-| `endpoint`       | string  | ❌ no    | The URL of the Password Pusher server - Default: `https://pwpush.com`              |
-| `email`          | string  | ❌ no    | Email for authenticated pushes (if needed)                                         |
-| `token`          | string  | ❌ no    | API token for authenticated pushes                                                 |
-| `skip_ssl_verify`| bool    | ❌ no    | Skip TLS certificate verification (default: false)                                 |
-
----
-
-## 🧩 Supported Resources
-
-| Resource       | Docs                                  | Example                       | Status                                                        | E2E Tests             |
-|----------------|---------------------------------------|-------------------------------|---------------------------------------------------------------|-----------------------|
-| `pwpush_push`  | [push](docs/resources/push.md) | [example (push*)](examples/)     | ![Done](https://img.shields.io/badge/status-done-brightgreen) |  ✅ Daily verified    |
+| Name              | Type        | Description                                                                         |
+|-------------------|-------------|-------------------------------------------------------------------------------------|
+| `endpoint`        | string      | URL of the instance (`PWPUSH_ENDPOINT`). Default: `https://pwpush.com`              |
+| `token`           | string      | API token (`PWPUSH_TOKEN`), sensitive                                               |
+| `email`           | string      | Deprecated and ignored: API v2 authenticates with the token alone                   |
+| `skip_ssl_verify` | bool        | Skip TLS certificate verification (`PWPUSH_SKIP_SSL_VERIFY`). Default: `false`      |
+| `ca_cert_file`    | string      | PEM file with the CA of the instance's certificate (`PWPUSH_CA_CERT_FILE`)          |
+| `custom_headers`  | map(string) | Headers added to every request (e.g. for an authenticating proxy)                   |
+| `max_retries`     | number      | Retries of transient failures (`PWPUSH_MAX_RETRIES`). Default: `5`                  |
+| `request_timeout` | string      | Time limit of one request, e.g. `"2m"` (`PWPUSH_REQUEST_TIMEOUT`)                   |
 
 ---
 
-### 💡 Missing a resource?
+## 🧩 Supported Types
+
+| Type | Kind | Docs | Edition |
+|------|------|------|---------|
+| `pwpush_push` | resource, list resource | [push](docs/resources/push.md) | all |
+| `pwpush_request` | resource, list resource | [request](docs/resources/request.md) | commercial |
+| `pwpush_version` | data source | [version](docs/data-sources/version.md) | all |
+| `pwpush_pushes` | data source | [pushes](docs/data-sources/pushes.md) | all (token) |
+| `pwpush_push_preview` | data source | [push_preview](docs/data-sources/push_preview.md) | all |
+| `pwpush_push_audit` | data source | [push_audit](docs/data-sources/push_audit.md) | all (token) |
+| `pwpush_requests` | data source | [requests](docs/data-sources/requests.md) | commercial |
+| `pwpush_request_preview` | data source | [request_preview](docs/data-sources/request_preview.md) | commercial |
+| `pwpush_request_audit` | data source | [request_audit](docs/data-sources/request_audit.md) | commercial |
+| `pwpush_workspaces` | data source | [workspaces](docs/data-sources/workspaces.md) | commercial |
+| `pwpush_password` | ephemeral resource | [password](docs/ephemeral-resources/password.md) | all |
+| `pwpush_push_secret` | ephemeral resource | [push_secret](docs/ephemeral-resources/push_secret.md) | all |
+| `pwpush_request_response` | ephemeral resource | [request_response](docs/ephemeral-resources/request_response.md) | commercial |
+| `pwpush_push_expire` | action | [push_expire](docs/actions/push_expire.md) | all |
+| `pwpush_request_close` | action | [request_close](docs/actions/request_close.md) | commercial |
+| `pwpush_request_respond` | action | [request_respond](docs/actions/request_respond.md) | commercial |
+
+"Commercial" is pwpush.com (and its regional instances) and Password Pusher Pro; the provider reads the edition
+from `GET /api/v2/version` and fails with a clear error where a feature is missing. Examples are in
+[examples/](examples/).
+
+### Upgrading from v0.x
+
+v1.0.0 moved from the API v1 to the API v2 and from the Plugin SDK to the Plugin Framework. Existing
+configurations and states keep working and the upgrade plans no change; `email` is ignored, `payload` and
+`passphrase` are sensitive and `account_id` is deprecated in favour of `workspace_id`. See
+[CHANGELOG.md](CHANGELOG.md).
+
+---
+
+### 💡 Missing a feature?
 
 Open a [feature request](https://github.com/grulicht/terraform-provider-pwpush/issues) or [contribute](https://github.com/grulicht/terraform-provider-pwpush/pulls) directly.
 
-See [CONTRIBUTING.md](./.github/CONTRIBUTING.md) for details.
-
 ---
 
-## 💬 Community & Feedback
+## ✅ Testing
 
-We welcome all questions, issues and ideas — open a GitHub [Issue](https://github.com/grulicht/terraform-provider-pwpush/issues) or [PR](https://github.com/grulicht/terraform-provider-pwpush/pulls).
+- **Unit tests** run real Terraform (and OpenTofu) against a fake Password Pusher API, including upgrade tests
+  that apply with v0.1.2 and plan with the new build.
+- **Acceptance tests** run against Password Pusher (open-source edition) in Docker:
+  `make acc-up && make testacc && make acc-down`.
+- **API coverage**: every operation of the API v2 is called by the unit tests or listed with a reason
+  (`make api-coverage`).
+- **E2E tests** apply and destroy [e2e-tests/](e2e-tests/) daily and on every pull request.
 
-Have questions, suggestions or want to contribute ideas?  
-[GitHub Discussions](https://github.com/grulicht/terraform-provider-pwpush/discussions)
+### 🧪 Local Testing
 
----
+Start Password Pusher with Docker Compose and open it in your browser:
 
-## ✅ Daily End-to-End Testing
-
-This provider is validated daily using GitHub Actions on real Password Pusher instances using real `terraform plan` and `terraform apply`.
-
-> 💡 This helps catch regressions and API changes early.
-
----
-
-### 🧪 Localy Testing
-To test the provider locally, start the Pwpush Web UI using Docker Compose:
 ```sh
 make up
-```
-Then open `http://localhost:5100` in your browser by:
-```sh
 make launch
 ```
 
----
+To try a change of the provider, `make validate-local` validates the examples against the local build, or:
 
-### Testing a new version of the Pwpush provider
-After making changes to the provider source code, follow these steps:
-Build the provider binary:
 ```sh
 make build
-```
-Install the binary into the local Terraform plugin directory:
-```sh
 make install-plugin
 ```
-Update your main.tf to use the local provider source
-Add the following to your Terraform configuration:
-```sh
-terraform {
-  required_providers {
-    pwpush = {
-      source  = "localdomain/local/pwpush"
-    }
-  }
-}
-```
-Now you're ready to test your provider against the local or cloud Pwpush instance.
+
+and use `source = "localdomain/local/pwpush"` in `required_providers`.
 
 ---
 
