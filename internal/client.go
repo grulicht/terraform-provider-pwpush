@@ -45,7 +45,7 @@ const apiPrefix = "/api/v2"
 
 func newAPIClient(cfg providerConfig) (*APIClient, error) {
 	tlsConfig := &tls.Config{
-		InsecureSkipVerify: cfg.SkipSSLVerify, //nolint:gosec // opt-in for self-signed certificates
+		InsecureSkipVerify: cfg.SkipSSLVerify,
 		MinVersion:         tls.VersionTLS12,
 	}
 	if cfg.CACertFile != "" {

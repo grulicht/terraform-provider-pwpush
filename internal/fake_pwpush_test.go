@@ -392,7 +392,7 @@ func (f *fakePWPush) servePushes(w http.ResponseWriter, r *http.Request, rest, u
 				return
 			}
 			out := p.apiPush
-			if !p.Expired {
+			if !p.Expired && (user == "" || user != p.owner) { // the creator's views are not counted
 				p.views++
 				left := *p.ExpireAfterViews - p.views
 				p.ViewsRemaining = &left

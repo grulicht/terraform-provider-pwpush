@@ -127,6 +127,8 @@ resource "pwpush_request" "r" {
 			Config: base + `
 data "pwpush_requests" "active" {}
 data "pwpush_requests" "ready" { status = "ready" }
+data "pwpush_requests" "open" { status = "open" }
+data "pwpush_requests" "closed" { status = "closed" }
 data "pwpush_request_preview" "r" { url_token = pwpush_request.r.id }
 data "pwpush_request_audit" "r" { url_token = pwpush_request.r.id }
 data "pwpush_workspaces" "all" {}
@@ -136,6 +138,8 @@ data "pwpush_workspaces" "all" {}
 				resource.TestCheckResourceAttr("data.pwpush_requests.active", "requests.0.state", "open"),
 				resource.TestCheckResourceAttr("data.pwpush_requests.active", "requests.0.workspace_id", "acct_oxQdpMWVm"),
 				resource.TestCheckResourceAttr("data.pwpush_requests.ready", "requests.#", "0"),
+				resource.TestCheckResourceAttr("data.pwpush_requests.open", "requests.#", "1"),
+				resource.TestCheckResourceAttr("data.pwpush_requests.closed", "requests.#", "0"),
 				resource.TestCheckResourceAttrPair("data.pwpush_request_preview.r", "url", "pwpush_request.r", "html_url"),
 				resource.TestCheckResourceAttr("data.pwpush_request_audit.r", "logs.0.kind", "creation"),
 				resource.TestCheckResourceAttr("data.pwpush_workspaces.all", "workspaces.#", "2"),
@@ -166,6 +170,10 @@ func TestEphemeral_PushSecretAndRequestResponse(t *testing.T) {
 	f.setPro(true)
 	f.mu.Lock()
 	src := f.newPush(map[string]string{"payload": "from-a-colleague", "passphrase": "pp"}, nil, "")
+	answer := "sk_live_from_customer"
+	q := &fakeRequest{owner: "owner"}
+	q.URLToken, q.State, q.Response = "req4242", "ready", &answer
+	f.requests[q.URLToken] = q
 	f.mu.Unlock()
 	cfg := fakeProviderConfig(f) + fmt.Sprintf(`
 ephemeral "pwpush_push_secret" "in" {
@@ -174,6 +182,13 @@ ephemeral "pwpush_push_secret" "in" {
 }
 resource "pwpush_push" "copy" {
   payload_wo         = ephemeral.pwpush_push_secret.in.payload
+  payload_wo_version = 1
+}
+ephemeral "pwpush_request_response" "answer" {
+  url_token = "req4242"
+}
+resource "pwpush_push" "answer" {
+  payload_wo         = ephemeral.pwpush_request_response.answer.response
   payload_wo_version = 1
 }
 `, src.URLToken)
@@ -186,6 +201,9 @@ resource "pwpush_push" "copy" {
 				p := f.push(pushToken(s, "pwpush_push.copy"))
 				if p == nil || *p.Payload != "from-a-colleague" {
 					return fmt.Errorf("push secret not read: %+v", p)
+				}
+				if a := f.push(pushToken(s, "pwpush_push.answer")); a == nil || *a.Payload != answer {
+					return fmt.Errorf("request response not read: %+v", a)
 				}
 				return nil
 			},

@@ -8,7 +8,7 @@ import (
 )
 
 // NewProviderServer serves the provider over protocol 5, which every
-// Terraform and OpenTofu version that ran the SDKv2 provider (v1.0.0 and
+// Terraform and OpenTofu version that ran the SDKv2 provider (v0.1.2 and
 // earlier) speaks.
 func NewProviderServer(_ context.Context) (tfprotov5.ProviderServer, error) {
 	return providerserver.NewProtocol5(NewFrameworkProvider())(), nil

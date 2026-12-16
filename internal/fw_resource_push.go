@@ -150,7 +150,7 @@ func (r *pushResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 		"payload": schema.StringAttribute{
 			Optional: true, Sensitive: true,
 			Description: "The secret to share: text, a URL (kind = \"url\") or the text of a QR code (kind = \"qr\"). It is stored in the " +
-				"state; use payload_wo to keep it out. Exactly one of payload, payload_wo is required unless files are attached.",
+				"state; use payload_wo to keep it out. Set payload or payload_wo (not both), or attach files.",
 			PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 		},
 		"payload_wo": schema.StringAttribute{
@@ -230,7 +230,6 @@ func (r *pushResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 func (r *pushResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
 		resourcevalidator.Conflicting(path.MatchRoot("payload"), path.MatchRoot("payload_wo")),
-		resourcevalidator.AtLeastOneOf(path.MatchRoot("payload"), path.MatchRoot("payload_wo"), path.MatchRoot("files")),
 		resourcevalidator.Conflicting(path.MatchRoot("account_id"), path.MatchRoot("workspace_id")),
 	}
 }

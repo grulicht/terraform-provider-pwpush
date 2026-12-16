@@ -193,7 +193,8 @@ func (e *pushSecretEphemeral) Metadata(_ context.Context, req ephemeral.Metadata
 func (e *pushSecretEphemeral) Schema(_ context.Context, _ ephemeral.SchemaRequest, resp *ephemeral.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Retrieves the secret of a push (GET /api/v2/pushes/:url_token), e.g. a secret someone pushed to you, without " +
-			"writing it to the plan or the state. Every run counts as a view and may expire the push.",
+			"writing it to the plan or the state. Every run (plan and apply each open it) counts as a view and may expire the push, " +
+			"except for its creator: views with the API token that created the push are not counted.",
 		Attributes: map[string]schema.Attribute{
 			"url_token":       schema.StringAttribute{Required: true, Description: "URL token of the push (the last part of its secret URL)."},
 			"passphrase":      schema.StringAttribute{Optional: true, Sensitive: true, Description: "Passphrase of the push, when it has one."},

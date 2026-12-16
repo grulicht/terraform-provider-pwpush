@@ -266,7 +266,7 @@ func TestPushResource_Validation(t *testing.T) {
 	t.Parallel()
 	f := newFakePWPush(t)
 	for name, c := range map[string]struct{ body, err string }{
-		"no payload":   {`kind = "text"`, `At least one of these attributes must be configured`},
+		"no payload":   {`kind = "text"`, `payload can't be blank`},
 		"both":         {"payload = \"x\"\npayload_wo = \"y\"", `cannot be configured together`},
 		"views":        {"payload = \"x\"\nexpire_after_views = 101", `must be between 1 and 100`},
 		"duration":     {"payload = \"x\"\nexpire_after_duration = 18", `must be between 0 and 17`},
