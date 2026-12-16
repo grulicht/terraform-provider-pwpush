@@ -92,13 +92,13 @@ resource "pwpush_push" "p" {
 
 // TestAccPush_SecretAndExpiry: the ephemeral pwpush_push_secret reads the
 // payload as a recipient (without a token: the creator's views are not
-// counted). Plan and apply each open it, so two views are used up; the push
-// has then expired and stays in the state with expired = true.
+// counted). Once the recipient used up the views, the push stays in the
+// state with expired = true and plans nothing.
 func TestAccPush_SecretAndExpiry(t *testing.T) {
 	src := accProvider + `
 resource "pwpush_push" "src" {
-  payload            = "read-me-twice"
-  expire_after_views = 2
+  payload            = "read-me"
+  expire_after_views = 3
   retrieval_step     = false
 }
 `
@@ -116,25 +116,49 @@ resource "pwpush_push" "copy" {
   payload_wo_version = 1
 }
 `
+	var token string
 	accSteps(t, []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_11_0)},
-		resource.TestStep{Config: src},
+		resource.TestStep{Config: src, Check: func(s *terraform.State) error {
+			token = pushToken(s, "pwpush_push.src")
+			return nil
+		}},
 		resource.TestStep{Config: read, Check: func(s *terraform.State) error {
 			c := accClient(t)
 			p, err := retrieve[apiPush](context.Background(), c, pushPath(pushToken(s, "pwpush_push.copy")), "")
 			if err != nil {
 				return err
 			}
-			if p.Payload == nil || *p.Payload != "read-me-twice" {
+			if p.Payload == nil || *p.Payload != "read-me" {
 				return fmt.Errorf("copy has payload %v", p.Payload)
 			}
 			return nil
 		}},
 		resource.TestStep{
+			// Use up the views left, however many the ephemeral resource used
+			// (Terraform versions open it in plan, in apply or in both).
+			PreConfig: func() {
+				anon, err := newAPIClient(providerConfig{Endpoint: os.Getenv("PWPUSH_ENDPOINT"), MaxRetries: 5})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for i := 0; i < 3; i++ {
+					p, err := retrieve[apiPush](context.Background(), anon, pushPath(token), "")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if p.Expired || (p.ViewsRemaining != nil && *p.ViewsRemaining <= 0) {
+						return
+					}
+				}
+			},
 			Config: src,
 			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 				plancheck.ExpectResourceAction("pwpush_push.src", plancheck.ResourceActionNoop),
 			}},
-			Check: resource.TestCheckResourceAttr("pwpush_push.src", "expired", "true"),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("pwpush_push.src", "expired", "true"),
+				resource.TestCheckResourceAttr("pwpush_push.src", "views_remaining", "0"),
+			),
 		},
 	)
 }
