@@ -29,3 +29,8 @@ imported.json
 
 # Pwpsuher data
 # docker/postgres-data/*
+.tfmirror/
+.dev/
+api-calls.txt
+coverage.out
+.specs/

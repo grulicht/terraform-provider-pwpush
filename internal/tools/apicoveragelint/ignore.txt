@@ -1,3 +1,4 @@
 # Operations of the Password Pusher API v2 the provider leaves out on purpose,
 # one per line: METHOD /path  # reason. apicoveragelint fails on an operation
 # that is neither called by the unit tests nor listed here.
+GET /api/v2/accounts  # legacy alias of GET /api/v2/workspaces, which pwpush_workspaces reads
