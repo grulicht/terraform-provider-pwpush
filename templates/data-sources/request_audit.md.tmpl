@@ -1,0 +1,22 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+> **Commercial instances only** (pwpush.com, us./eu./au.pwpush.com and Password Pusher Pro). On the open-source edition it fails with an error that says so.
+
+## Example Usage
+
+```terraform
+data "pwpush_request_audit" "key" {
+  url_token = pwpush_request.customer_api_key.id
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}

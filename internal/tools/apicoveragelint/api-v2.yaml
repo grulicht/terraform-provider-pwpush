@@ -1,0 +1,49 @@
+# The operations of the Password Pusher API v2, written from the reference at
+# https://docs.pwpush.com/docs/api-v2/ and https://eu.pwpush.com/help/api
+# (the API publishes no OpenAPI document). Only the paths and methods matter
+# to apicoveragelint; update them when the reference changes.
+openapi: 3.0.3
+info:
+  title: Password Pusher API v2
+  version: "2.1"
+paths:
+  /api/v2/version:
+    get: {summary: Version, edition and features}
+  /api/v2/generate:
+    post: {summary: Generate passwords, passphrases or PINs}
+  /api/v2/pushes:
+    post: {summary: Create a push}
+  /api/v2/pushes/active:
+    get: {summary: List the active pushes}
+  /api/v2/pushes/expired:
+    get: {summary: List the expired pushes}
+  /api/v2/pushes/{url_token}:
+    get: {summary: Retrieve a push}
+    delete: {summary: Expire a push}
+  /api/v2/pushes/{url_token}/preview:
+    get: {summary: Secret URL of a push}
+  /api/v2/pushes/{url_token}/audit:
+    get: {summary: Audit log of a push}
+  /api/v2/requests:
+    post: {summary: Create a request}
+  /api/v2/requests/active:
+    get: {summary: List the open and ready requests}
+  /api/v2/requests/open:
+    get: {summary: List the open requests}
+  /api/v2/requests/ready:
+    get: {summary: List the answered requests}
+  /api/v2/requests/closed:
+    get: {summary: List the closed requests}
+  /api/v2/requests/{url_token}:
+    get: {summary: Retrieve a request}
+    delete: {summary: Close a request}
+  /api/v2/requests/{url_token}/respond:
+    patch: {summary: Answer a request}
+  /api/v2/requests/{url_token}/preview:
+    get: {summary: Secret URL of a request}
+  /api/v2/requests/{url_token}/audit:
+    get: {summary: Audit log of a request}
+  /api/v2/workspaces:
+    get: {summary: List the workspaces}
+  /api/v2/accounts:
+    get: {summary: List the workspaces (legacy alias)}

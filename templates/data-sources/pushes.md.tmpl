@@ -1,0 +1,24 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+```terraform
+data "pwpush_pushes" "expired" {
+  status = "expired"
+}
+
+output "expired_push_names" {
+  value = [for p in data.pwpush_pushes.expired.pushes : p.name]
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}

@@ -1,0 +1,26 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+List resources need Terraform 1.14 or later. `terraform query` lists the pushs; with
+`-generate-config-out=generated.tf` it writes the `import` blocks and the configuration of the resources
+[`pwpush_push`](../resources/push.md).
+
+## Example Usage
+
+```terraform
+# list.tfquery.hcl
+list "pwpush_push" "all" {
+  provider         = pwpush
+  include_resource = true
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}

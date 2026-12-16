@@ -1,0 +1,54 @@
+name: Acceptance tests
+
+# The acceptance tests against a real Password Pusher (open-source edition in
+# docker/acc): on pull requests, and weekly to catch a release that changed
+# the API.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    name: Password Pusher ${{ matrix.pwpush }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pwpush: ["2.20.1"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Start Password Pusher
+        run: make acc-up PWPUSH_VERSION=${{ matrix.pwpush }}
+
+      - name: Run the acceptance tests
+        run: make testacc
+
+      - name: Password Pusher logs
+        if: failure()
+        run: docker compose -p pwpush-acc -f docker/acc/docker-compose.yml logs --tail 200
+
+      - name: Stop Password Pusher
+        if: always()
+        run: make acc-down

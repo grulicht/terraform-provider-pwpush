@@ -1,0 +1,95 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+A push cannot be changed: changing any argument creates a new push (and expires the old one). Without an API token
+the provider creates anonymous pushes (where the instance allows them) and cannot refresh them; with a token it
+reads `expired`, `views_remaining` and `days_remaining` from the pushes of the token's user. An expired push stays
+in the state with `expired = true`; set `recreate_on_expiry = true` to get a new one on the next apply.
+
+## Example Usage
+
+```terraform
+# A generated password, pushed without storing it in the state (Terraform 1.11+).
+ephemeral "pwpush_password" "db" {
+  type   = "password"
+  length = 24
+}
+
+resource "pwpush_push" "db" {
+  payload_wo         = ephemeral.pwpush_password.db.result
+  payload_wo_version = 1
+
+  name               = "Database credentials"
+  note               = "Ticket OPS-1234"
+  expire_after_days  = 3
+  expire_after_views = 2
+  retrieval_step     = true
+}
+
+# A file push (needs an API token).
+resource "pwpush_push" "kubeconfig" {
+  payload = "The kubeconfig of the staging cluster is attached."
+  files   = ["${path.module}/kubeconfig.yaml"]
+}
+
+# pwpush.com and Password Pusher Pro: expiry by duration and e-mail delivery.
+resource "pwpush_push" "onboarding" {
+  payload                 = var.initial_password
+  expire_after_duration   = 6 # 1 day
+  notify_emails_to        = "new.colleague@example.com"
+  notify_emails_to_locale = "en"
+  recreate_on_expiry      = true
+}
+
+output "db_secret_url" {
+  value = pwpush_push.db.html_url
+}
+```
+
+## Upgrading from v0.x
+
+v1.0.0 talks to the Password Pusher API v2 and authenticates with the API token alone (`email` is ignored).
+Existing pushes stay as they are: the upgrade plans no change. `payload` and `passphrase` are sensitive now;
+`terraform plan -refresh=false` shows that once as an in-place update that changes nothing.
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Import with the URL token (the last part of the secret URL). It needs the API token of the push's creator. The
+secret itself is never returned by the API, so the imported state has no `payload`.
+
+```shell
+terraform import pwpush_push.example fkwjfvhall92
+```
+
+Or with an `import` block (Terraform 1.5+):
+
+```terraform
+import {
+  to = pwpush_push.example
+  id = "fkwjfvhall92"
+}
+```
+
+### Import by identity
+
+Terraform 1.12 and later can import by resource identity, the same ID as `id`; `terraform query` with the
+[`pwpush_push` list resource](../list-resources/push.md) finds the pushes and can generate the `import` blocks.
+
+```terraform
+import {
+  to       = pwpush_push.example
+  identity = {
+    id = "fkwjfvhall92"
+  }
+}
+```

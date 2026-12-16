@@ -1,4 +1,5 @@
 terraform {
+  required_version = ">= 1.11"
   required_providers {
     pwpush = {
       source = "grulicht/pwpush"
@@ -6,9 +7,8 @@ terraform {
   }
 }
 
+# The e2e workflows start Password Pusher with docker/acc and set
+# PWPUSH_TOKEN; the endpoint is the local instance.
 provider "pwpush" {
-  # endpoint          = "some-pwpush-url"
-  # email             = "your-e-mail@some-domain.com"
-  # token             = "your-token"
-  # skip_ssl_verify   = "true"
+  endpoint = "http://localhost:5100"
 }

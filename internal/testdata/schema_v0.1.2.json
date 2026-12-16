@@ -1,0 +1,115 @@
+{
+  "data_source_schemas": {},
+  "provider": {
+    "block": {
+      "attributes": {
+        "email": {
+          "description": "User email for authenticated pushes.",
+          "description_kind": "plain",
+          "optional": true,
+          "type": "string"
+        },
+        "endpoint": {
+          "description": "Base URL of the Password Pusher service.",
+          "description_kind": "plain",
+          "optional": true,
+          "type": "string"
+        },
+        "skip_ssl_verify": {
+          "description": "Skip TLS certificate verification.",
+          "description_kind": "plain",
+          "optional": true,
+          "type": "bool"
+        },
+        "token": {
+          "description": "User token for authenticated pushes.",
+          "description_kind": "plain",
+          "optional": true,
+          "sensitive": true,
+          "type": "string"
+        }
+      },
+      "description_kind": "plain"
+    },
+    "version": 0
+  },
+  "resource_schemas": {
+    "pwpush_push": {
+      "block": {
+        "attributes": {
+          "account_id": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": "number"
+          },
+          "deletable_by_viewer": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": "bool"
+          },
+          "expire_after_days": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": "number"
+          },
+          "expire_after_views": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": "number"
+          },
+          "files": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": [
+              "list",
+              "string"
+            ]
+          },
+          "html_url": {
+            "computed": true,
+            "description_kind": "plain",
+            "type": "string"
+          },
+          "id": {
+            "computed": true,
+            "description_kind": "plain",
+            "optional": true,
+            "type": "string"
+          },
+          "kind": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": "string"
+          },
+          "name": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": "string"
+          },
+          "note": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": "string"
+          },
+          "passphrase": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": "string"
+          },
+          "payload": {
+            "description_kind": "plain",
+            "required": true,
+            "type": "string"
+          },
+          "retrieval_step": {
+            "description_kind": "plain",
+            "optional": true,
+            "type": "bool"
+          }
+        },
+        "description_kind": "plain"
+      },
+      "version": 0
+    }
+  }
+}

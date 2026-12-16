@@ -7,10 +7,10 @@
   "postCreateCommand": "make up",
   "features": {
     "ghcr.io/devcontainers/features/go:1": {
-      "version": "1.21"
+      "version": "1.27"
     },
     "ghcr.io/devcontainers/features/terraform:1": {
-      "version": "1.6.6"
+      "version": "latest"
     },
     "ghcr.io/devcontainers/features/docker-in-docker:2": {
       "version": "latest"

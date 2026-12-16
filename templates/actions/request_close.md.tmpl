@@ -1,0 +1,26 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+> **Commercial instances only** (pwpush.com, us./eu./au.pwpush.com and Password Pusher Pro). On the open-source edition it fails with an error that says so.
+
+Actions need Terraform 1.14 or later. Run it from an `action_trigger` of a resource, or by hand with `terraform apply -invoke=action.pwpush_request_close.this`.
+
+## Example Usage
+
+```terraform
+action "pwpush_request_close" "this" {
+  config {
+    url_token = pwpush_request.customer_api_key.id
+  }
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}

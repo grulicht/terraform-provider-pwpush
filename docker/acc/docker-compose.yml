@@ -1,0 +1,15 @@
+# Password Pusher (open-source edition, SQLite) for the acceptance tests and
+# the e2e tests: make acc-up PWPUSH_VERSION=2.20.1
+services:
+  pwpush:
+    image: docker.io/pglombardo/pwpush:${PWPUSH_VERSION:-2.20.1}
+    ports:
+      - "5100:5100"
+    environment:
+      PWP__ENABLE_LOGINS: "true"
+      PWP__ENABLE_FILE_PUSHES: "true"
+      PWP__ENABLE_URL_PUSHES: "true"
+      PWP__ENABLE_QR_PUSHES: "true"
+      PWP__ALLOW_ANONYMOUS: "true"
+      PWP__THROTTLING__MINUTE: "10000"
+      PWP__THROTTLING__SECOND: "1000"

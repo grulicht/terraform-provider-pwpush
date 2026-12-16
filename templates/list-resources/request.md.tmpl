@@ -1,0 +1,28 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+> **Commercial instances only** (pwpush.com, us./eu./au.pwpush.com and Password Pusher Pro). On the open-source edition it fails with an error that says so.
+
+List resources need Terraform 1.14 or later. `terraform query` lists the requests; with
+`-generate-config-out=generated.tf` it writes the `import` blocks and the configuration of the resources
+[`pwpush_request`](../resources/request.md).
+
+## Example Usage
+
+```terraform
+# list.tfquery.hcl
+list "pwpush_request" "all" {
+  provider         = pwpush
+  include_resource = true
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}
