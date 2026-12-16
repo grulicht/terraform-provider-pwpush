@@ -1,4 +1,8 @@
 # .devcontainer/Dockerfile
-FROM mcr.microsoft.com/devcontainers/go:1.21
+FROM mcr.microsoft.com/devcontainers/go:1.27
 
-RUN apt-get update && apt-get install -y unzip curl make git
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip curl make git \
+    && rm -rf /var/lib/apt/lists/*
+
+USER vscode
