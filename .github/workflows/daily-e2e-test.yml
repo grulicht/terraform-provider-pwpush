@@ -3,46 +3,56 @@ name: Daily E2E Tests
 on:
   schedule:
     - cron: "0 7 * * *" # Every day at 07:00 UTC
-  workflow_dispatch: # Allow manual trigger
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   e2e:
     runs-on: ubuntu-latest
-
     steps:
-      - name: ⬇️ Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ⚙️ Build local provider
+        run: make build
+
+      - name: 🧩 Install local provider plugin
+        run: make install-plugin
+
+      - name: 🩹 Patch main.tf files to use local provider
+        run: |
+          find e2e-tests -name "main.tf" -exec sed -i 's|source *= *"grulicht/pwpush"|source = "localdomain/local/pwpush"|' {} +
 
       - name: ⬇️ Install Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          terraform_version: 1.6.6
+          terraform_version: latest
+          terraform_wrapper: false
 
       - name: 🔍 Validate formatting (terraform fmt)
-        run: terraform fmt -check -recursive
+        run: terraform fmt -check -recursive e2e-tests
+
+      - name: 🐳 Start Password Pusher
+        run: make acc-up
 
       - name: 🧪 Run Terraform E2E tests
         run: |
-          FULL_CYCLE_DIRS=("push-qr" "push-string")
-
-          for dir in "${FULL_CYCLE_DIRS[@]}"; do
-            if [ -d "e2e-tests/$dir" ]; then
-              echo "▶️ Running full Terraform cycle in e2e-tests/$dir"
-              cd "e2e-tests/$dir"
+          export PWPUSH_TOKEN="$(scripts/acc-token.sh)"
+          for dir in e2e-tests/*/; do
+            echo "▶️ Running full Terraform cycle in ${dir}"
+            (
+              cd "${dir}"
               terraform init -input=false
-              terraform fmt -check
               terraform validate
               terraform apply -auto-approve
+              terraform plan -detailed-exitcode
               terraform destroy -auto-approve
-              cd -
-            fi
+            )
           done
 
-      - name: 🧪 Run Terraform E2E tests (push-url)
-        run: |
-          echo "▶️ Running full Terraform cycle in e2e-tests/push-url"
-          cd "e2e-tests/push-url"
-          terraform init -input=false
-          terraform fmt -check
-          terraform validate
-          terraform apply -auto-approve
+      - name: 🧹 Stop Password Pusher
+        if: always()
+        run: make acc-down

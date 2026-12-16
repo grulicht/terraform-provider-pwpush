@@ -17,21 +17,25 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install OpenTofu
-        uses: opentofu/setup-opentofu@v1
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           tofu_version: latest
 
       - name: Show OpenTofu version
         run: tofu version
 
-      - name: Initialize OpenTofu
-        run: make o-init
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
 
+      # Against the provider built from this checkout, so types that are not
+      # released yet validate too.
       - name: Validate OpenTofu configuration
-        run: make o-validate
+        run: make validate-local TF_BIN=tofu
 
       - name: Check OpenTofu formatting
         run: make o-fmt-check

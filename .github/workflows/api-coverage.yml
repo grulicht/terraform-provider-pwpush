@@ -1,0 +1,48 @@
+name: Password Pusher API coverage
+
+# Checks that every operation of the Password Pusher API v2 (the specification
+# in internal/tools/apicoveragelint/api-v2.yaml) is either called by the
+# provider (as recorded by the unit tests) or listed with a reason in
+# internal/tools/apicoveragelint/ignore.txt.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-coverage:
+    name: API coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Check the API coverage
+        run: |
+          set -o pipefail
+          make api-coverage | tee api-coverage.out
+          status=$?
+          {
+            echo "## Password Pusher API v2 coverage"
+            echo '```'
+            cat api-coverage.out
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+          exit $status

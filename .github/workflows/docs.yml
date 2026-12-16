@@ -6,6 +6,9 @@ on:
   pull_request:
     branches:
       - main
+permissions:
+  contents: read
+
 jobs:
   mdvalidate:
     name: Validate Markdown Files
@@ -15,9 +18,21 @@ jobs:
       GOOS: linux
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
       - name: Markdown Link Validation
-        uses: gaurav-nelson/github-action-markdown-link-check@v1
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        env:
+          # Authenticated GitHub requests, so the many github.com links do not
+          # hit the anonymous rate limit and fail the check at random.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: >-
+            --no-progress
+            --exclude 'img\.shields\.io'
+            --exclude 'camo\.githubusercontent\.com'
+            --exclude 'localhost'
+            './**/*.md'
+          fail: true
