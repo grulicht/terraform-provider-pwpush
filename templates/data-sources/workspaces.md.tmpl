@@ -1,0 +1,25 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+> **Commercial instances only** (pwpush.com, us./eu./au.pwpush.com and Password Pusher Pro). On the open-source edition it fails with an error that says so.
+
+## Example Usage
+
+```terraform
+data "pwpush_workspaces" "all" {}
+
+resource "pwpush_push" "team" {
+  payload      = var.secret
+  workspace_id = [for w in data.pwpush_workspaces.all.workspaces : w.id if w.name == "Acme Corporation"][0]
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}

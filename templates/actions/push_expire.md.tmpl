@@ -1,0 +1,24 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+Actions need Terraform 1.14 or later. Run it from an `action_trigger` of a resource, or by hand with `terraform apply -invoke=action.pwpush_push_expire.this`.
+
+## Example Usage
+
+```terraform
+action "pwpush_push_expire" "this" {
+  config {
+    url_token = "fkwjfvhall92"
+  }
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}

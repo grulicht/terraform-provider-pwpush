@@ -1,138 +1,97 @@
-# 🔐 Pwpush Terraform/OpenTofu Provider
-
-A Terraform/OpenTofu provider to manage secure one-time secret pushes using [Password Pusher](https://github.com/pglombardo/PasswordPusher) via its REST API.
-
-It supports provisioning of pushes with text, URLs, QR codes, or attached files, including optional expirations, passphrases, and notes.
-
+---
+page_title: "Provider: Password Pusher"
+description: |-
+  Shares secrets through Password Pusher with the Password Pusher API v2.
 ---
 
-## 💼 Use Cases
+# Password Pusher Provider
 
-Here are practical scenarios where using the `pwpush` Terraform provider is ideal compared to manual usage:
+The Password Pusher provider shares secrets through [Password Pusher](https://pwpush.com): pushes (a secret behind
+a URL that expires after a number of views or a time), requests (a URL where someone answers with a secret for
+you), generated passwords, audit logs and workspaces. It works with pwpush.com and its regional instances
+(us., eu., au.pwpush.com), Password Pusher Pro and self-hosted open-source instances, through the API v2.
 
-- ✅ **GitOps & automation**: Push secrets in CI/CD pipelines as part of automated infrastructure provisioning.
-- 🔐 **Temporary credential sharing**: Safely share credentials with newly created users, contractors, or services.
-- 🛠️ **Immutable environments**: Recreate secrets on every Terraform run as part of a secure, reproducible workflow.
-- 📤 **Credential delivery**: Deliver generated passwords (e.g., via Terraform random provider) to human recipients.
-- 🚫 **Avoid storing secrets in state files**: Send secrets via expiring link instead of embedding in outputs or storage.
-- 🧪 **Secret testing environments**: Create disposable, time-limited secrets for test or staging use.
-- 🧾 **Auditable provisioning**: Keep track of when secrets are pushed and for what purpose via version control.
-- 📦 **Multi-platform provisioning**: Coordinate secret delivery alongside cloud or on-prem resource provisioning.
+## Example Usage
 
-This provider makes it easy to integrate secure secret sharing into infrastructure-as-code workflows, especially where automation and reproducibility are key.
+```terraform
+terraform {
+  required_providers {
+    pwpush = {
+      source  = "grulicht/pwpush"
+      version = "~> 1.0"
+    }
+  }
+}
 
----
-
-## 🏷️ Provider Support
-| Provider       | Provider Support Status              |
-|----------------|--------------------------------------|
-| [Terraform](https://registry.terraform.io/providers/grulicht/pwpush/latest) | ![Done](https://img.shields.io/badge/status-done-brightgreen) |
-| [OpenTofu](https://search.opentofu.org/provider/grulicht/pwpush/latest)     | ![Done](https://img.shields.io/badge/status-done-brightgreen) |
-
----
-
-## ⚙️ Example Provider Configuration
-
-```hcl
 provider "pwpush" {
-  endpoint = "..." # optional, The URL of the Password Pusher server - Default: `https://pwpush.com`
-  email    = "..."  # optional, required for file uploads
-  token    = "..."  # optional, required for file uploads
+  endpoint = "https://eu.pwpush.com"
+  token    = var.pwpush_token
+}
+
+ephemeral "pwpush_password" "db" {
+  length = 24
+}
+
+resource "pwpush_push" "db" {
+  payload_wo         = ephemeral.pwpush_password.db.result
+  payload_wo_version = 1
+  expire_after_views = 2
+}
+
+output "secret_url" {
+  value = pwpush_push.db.html_url
 }
 ```
 
----
+The settings can also come from the environment: `PWPUSH_ENDPOINT`, `PWPUSH_TOKEN`, `PWPUSH_SKIP_SSL_VERIFY`,
+`PWPUSH_CA_CERT_FILE`, `PWPUSH_MAX_RETRIES` and `PWPUSH_REQUEST_TIMEOUT`.
 
-## 🔐 Authentication
+## Authentication
 
-This provider supports authentication via **email and token** using custom HTTP headers:
+The provider sends the API token of your account (on the instance: your account > API Token) as
+`Authorization: Bearer`. Without a token it creates anonymous pushes, where the instance allows them; it then
+cannot refresh pushes (the state keeps what it had), attach files, list pushes or read audit logs.
 
-- `X-User-Email`
-- `X-User-Token`
+## Editions
 
-### Authentication is only required for:
+The provider reads the edition and the enabled features from `GET /api/v2/version` (data source
+`pwpush_version`). Requests (`pwpush_request`, `pwpush_requests`, `pwpush_request_*`), workspaces
+(`pwpush_workspaces`) and the push arguments `expire_after_duration`, `notify_*`, `authenticated_recipients` and
+`workspace_id` are features of the commercial edition (pwpush.com and Password Pusher Pro). The open-source edition
+fails with a clear error for the types and warns that it ignores the arguments; it expires pushes after
+`expire_after_days` instead.
 
-- File uploads (`files[]`)
-- Notes visible only to the push creator
-- Account-specific features
+## Keeping secrets out of the state
 
----
+- `payload_wo` of `pwpush_push` is write-only (Terraform 1.11+): the secret is in neither the plan nor the state.
+- The ephemeral resources `pwpush_password` (generate a password), `pwpush_push_secret` (read a push) and
+  `pwpush_request_response` (read the answer to a request) return secrets for one run only (Terraform 1.10+,
+  OpenTofu 1.11+).
+- The actions `pwpush_push_expire`, `pwpush_request_close` and `pwpush_request_respond` (Terraform 1.14+) act on
+  pushes and requests without a state.
 
-### Environment variables
+## Retries
 
-You can provide configuration via environment variables:
+Requests that failed transiently are retried with backoff (`max_retries`, 5 by default), as long as a retry cannot
+create a push twice: refused connections and the rate limit (429, at least 15 seconds apart) for any method, 503 for
+GET/PATCH/DELETE and, for GET only, other 5xx answers and dropped connections.
 
-```bash
-export PWPUSH_ENDPOINT="https://pwpush.com"
-export PWPUSH_EMAIL="you@example.com"
-export PWPUSH_TOKEN="your_api_token"
-```
+## Upgrading from v0.x
 
----
+v1.0.0 uses the API v2 instead of v1. Existing configurations and states keep working: the upgrade plans no change.
+`email` is not used any more (the API token alone authenticates), `payload` and `passphrase` are sensitive now and
+`account_id` is deprecated in favour of `workspace_id`.
 
-### Arguments Reference
+<!-- schema generated by tfplugindocs -->
+## Schema
 
-| Name             | Type    | Required | Description                                                                        |
-|------------------|---------|----------|------------------------------------------------------------------------------------|
-| `endpoint`       | string  | ❌ no    | The URL of the Password Pusher server - Default: `https://pwpush.com`              |
-| `email`          | string  | ❌ no    | Email for authenticated pushes (if needed)                                         |
-| `token`          | string  | ❌ no    | API token for authenticated pushes                                                 |
-| `skip_ssl_verify`| bool    | ❌ no    | Skip TLS certificate verification (default: false)                                 |
+### Optional
 
----
-
-## 🧩 Supported Resources
-
-| Resource       | Status                              |
-|----------------|-------------------------------------|
-| `pwpush_push`  | ![Done](https://img.shields.io/badge/status-done-brightgreen) |
-
-### 💡 Missing a resource?
-Is there a Pwpush resource you'd like to see supported?
-
-👉 [Open an issue](https://github.com/grulicht/terraform-provider-pwpush/issues) and we’ll consider it for implementation — or even better, submit a [Pull Request](https://github.com/grulicht/terraform-provider-pwpush/pulls) to contribute directly!
-
-📘 See [CONTRIBUTING.md](https://github.com/grulicht/terraform-provider-pwpush/blob/main/.github/CONTRIBUTING.md) for guidelines.
-
----
-
-## 💬 Community & Feedback
-Have questions, suggestions or want to contribute ideas?  
-[GitHub Discussions](https://github.com/grulicht/terraform-provider-pwpush/discussions)
-
-Want to report issues, submit pull requests or browse the source code?  
-Check out the [GitHub Repository](https://github.com/grulicht/terraform-provider-pwpush) for this provider.
-
-## 🧪 Development & Contribution
-
-We welcome contributions!  
-Open an issue or submit a PR on [GitHub](https://github.com/grulicht/terraform-provider-pwpush).
-
----
-
-## ✅ Daily End-to-End Testing
-To ensure maximum reliability and functionality of this provider, **automated end-to-end tests are executed every day** via GitHub Actions.
-
-These tests run against a real Pwpush instance (started using docker compose) and validate the majority of supported resources using real Terraform plans and applies.
-
-> 💡 This helps catch regressions early and ensures the provider remains fully operational and compatible with the Pwpush API.
-
----
-
-## 👤 Author
-
-Maintained by [Tomáš Grulich](https://github.com/grulicht).
-
----
-
-## 📜 License
-
-This provider is licensed under the [MIT License](https://github.com/grulicht/terraform-provider-pwpush/blob/main/LICENSE).
-
----
-
-## 🌐 Acknowledgements
-
-- [Password Pusher](https://pwpush.com)
-- HashiCorp Terraform
-- [OpenTofu](https://opentofu.org/)
+- `ca_cert_file` (String) Path to a PEM file with the CA certificate(s) that signed the instance's TLS certificate, instead of skipping the verification. Can be set with PWPUSH_CA_CERT_FILE.
+- `custom_headers` (Map of String) Headers added to every request (e.g. for an authenticating proxy in front of the instance).
+- `email` (String, Deprecated) Not used any more: API v2 authenticates with the API token alone. Kept so configurations written for v0.x stay valid. Can be set with PWPUSH_EMAIL.
+- `endpoint` (String) Base URL of the Password Pusher instance, e.g. https://eu.pwpush.com or https://pwpush.example.com. Can be set with PWPUSH_ENDPOINT. Defaults to https://pwpush.com.
+- `max_retries` (Number) How many times a request that failed transiently is retried, with exponential backoff (1s, 2s, 4s, ...). Only retries that cannot create a push twice are made: a refused connection and the rate limiter (429) for any method, 503 for GET/PATCH/DELETE, and 500/502/504 or a dropped connection for GET only. 0 disables retries. Can be set with PWPUSH_MAX_RETRIES. Defaults to 5.
+- `request_timeout` (String) Time limit of a single request, as a Go duration (e.g. "2m"). Empty (the default) sets no limit; requests are still cancelled when the Terraform operation is. Can be set with PWPUSH_REQUEST_TIMEOUT.
+- `skip_ssl_verify` (Boolean) Skip the verification of the instance's TLS certificate (self-signed certificates). Can be set with PWPUSH_SKIP_SSL_VERIFY. Defaults to false.
+- `token` (String, Sensitive) API token of your Password Pusher account (on the instance: your account > API Token), sent as Authorization: Bearer. Without it the provider creates anonymous pushes (where the instance allows them) and cannot refresh, list or audit pushes. Can be set with PWPUSH_TOKEN.

@@ -1,0 +1,66 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+> **Commercial instances only** (pwpush.com, us./eu./au.pwpush.com and Password Pusher Pro). On the open-source edition it fails with an error that says so.
+
+## Example Usage
+
+```terraform
+resource "pwpush_request" "customer_api_key" {
+  request              = "Please send us the API key of your monitoring account."
+  name                 = "Monitoring API key"
+  close_after_duration = 12 # 1 week
+  notify_emails_to     = "admin@customer.example"
+}
+
+# Read the answer once the customer responded (state "ready").
+ephemeral "pwpush_request_response" "customer_api_key" {
+  url_token = pwpush_request.customer_api_key.id
+}
+
+output "request_url" {
+  value = pwpush_request.customer_api_key.html_url
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Import with the URL token (the last part of the secret URL). It needs the API token of the request's creator. The
+secret itself is never returned by the API, so the imported state has no `request`.
+
+```shell
+terraform import pwpush_request.example fkwjfvhall92
+```
+
+Or with an `import` block (Terraform 1.5+):
+
+```terraform
+import {
+  to = pwpush_request.example
+  id = "fkwjfvhall92"
+}
+```
+
+### Import by identity
+
+Terraform 1.12 and later can import by resource identity, the same ID as `id`; `terraform query` with the
+[`pwpush_request` list resource](../list-resources/request.md) finds the requests and can generate the `import` blocks.
+
+```terraform
+import {
+  to       = pwpush_request.example
+  identity = {
+    id = "fkwjfvhall92"
+  }
+}
+```

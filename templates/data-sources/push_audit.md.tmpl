@@ -1,0 +1,24 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+```terraform
+data "pwpush_push_audit" "db" {
+  url_token = pwpush_push.db.id
+}
+
+output "viewed" {
+  value = length([for l in data.pwpush_push_audit.db.logs : l if l.kind == "view"]) > 0
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}

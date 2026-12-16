@@ -1,0 +1,85 @@
+---
+page_title: "Provider: Password Pusher"
+description: |-
+  Shares secrets through Password Pusher with the Password Pusher API v2.
+---
+
+# Password Pusher Provider
+
+The Password Pusher provider shares secrets through [Password Pusher](https://pwpush.com): pushes (a secret behind
+a URL that expires after a number of views or a time), requests (a URL where someone answers with a secret for
+you), generated passwords, audit logs and workspaces. It works with pwpush.com and its regional instances
+(us., eu., au.pwpush.com), Password Pusher Pro and self-hosted open-source instances, through the API v2.
+
+## Example Usage
+
+```terraform
+terraform {
+  required_providers {
+    pwpush = {
+      source  = "grulicht/pwpush"
+      version = "~> 1.0"
+    }
+  }
+}
+
+provider "pwpush" {
+  endpoint = "https://eu.pwpush.com"
+  token    = var.pwpush_token
+}
+
+ephemeral "pwpush_password" "db" {
+  length = 24
+}
+
+resource "pwpush_push" "db" {
+  payload_wo         = ephemeral.pwpush_password.db.result
+  payload_wo_version = 1
+  expire_after_views = 2
+}
+
+output "secret_url" {
+  value = pwpush_push.db.html_url
+}
+```
+
+The settings can also come from the environment: `PWPUSH_ENDPOINT`, `PWPUSH_TOKEN`, `PWPUSH_SKIP_SSL_VERIFY`,
+`PWPUSH_CA_CERT_FILE`, `PWPUSH_MAX_RETRIES` and `PWPUSH_REQUEST_TIMEOUT`.
+
+## Authentication
+
+The provider sends the API token of your account (on the instance: your account > API Token) as
+`Authorization: Bearer`. Without a token it creates anonymous pushes, where the instance allows them; it then
+cannot refresh pushes (the state keeps what it had), attach files, list pushes or read audit logs.
+
+## Editions
+
+The provider reads the edition and the enabled features from `GET /api/v2/version` (data source
+`pwpush_version`). Requests (`pwpush_request`, `pwpush_requests`, `pwpush_request_*`), workspaces
+(`pwpush_workspaces`) and the push arguments `expire_after_duration`, `notify_*`, `authenticated_recipients` and
+`workspace_id` are features of the commercial edition (pwpush.com and Password Pusher Pro). The open-source edition
+fails with a clear error for the types and warns that it ignores the arguments; it expires pushes after
+`expire_after_days` instead.
+
+## Keeping secrets out of the state
+
+- `payload_wo` of `pwpush_push` is write-only (Terraform 1.11+): the secret is in neither the plan nor the state.
+- The ephemeral resources `pwpush_password` (generate a password), `pwpush_push_secret` (read a push) and
+  `pwpush_request_response` (read the answer to a request) return secrets for one run only (Terraform 1.10+,
+  OpenTofu 1.11+).
+- The actions `pwpush_push_expire`, `pwpush_request_close` and `pwpush_request_respond` (Terraform 1.14+) act on
+  pushes and requests without a state.
+
+## Retries
+
+Requests that failed transiently are retried with backoff (`max_retries`, 5 by default), as long as a retry cannot
+create a push twice: refused connections and the rate limit (429, at least 15 seconds apart) for any method, 503 for
+GET/PATCH/DELETE and, for GET only, other 5xx answers and dropped connections.
+
+## Upgrading from v0.x
+
+v1.0.0 uses the API v2 instead of v1. Existing configurations and states keep working: the upgrade plans no change.
+`email` is not used any more (the API token alone authenticates), `payload` and `passphrase` are sensitive now and
+`account_id` is deprecated in favour of `workspace_id`.
+
+{{ .SchemaMarkdown | trimspace }}
