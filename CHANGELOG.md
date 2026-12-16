@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-16)
 
 The provider moved to the Password Pusher API v2 and to the Terraform Plugin Framework. Existing configurations
 and states of v0.1.2 keep working: the upgrade plans no change (tested by applying with v0.1.2 and planning with
