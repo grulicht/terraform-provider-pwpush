@@ -4,7 +4,7 @@
 # docker/acc instead.
 services:
   postgres:
-    image: docker.io/postgres:18
+    image: docker.io/postgres:19
     volumes:
       - pwpush-db:/var/lib/postgresql/data
     restart: unless-stopped
